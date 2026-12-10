@@ -3628,7 +3628,81 @@ svg.lucide.lg { width: 22px; height: 22px; }
 .form-group select:focus,
 .form-group textarea:focus {
   border-color: var(--primary-blue);
-  box-shadow: 0 0 0 3px rgba(22, 91, 255, 0.10);
+}
+.form-group select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='currentColor' viewBox='0 0 16 16'%3E%3Cpath d='M7.24.792a.5.5 0 01.696.443L11.336 5.083a.5.5 0 01-.198.776l-5.5 2.13a.5.5 0 01-.5-.443l-5.5-2.13a.5.5 0 01.198-.776L7.238.8a.5.5 0 01.696.445z'/%3E%3C/svg-%3E");
+  background-repeat: no-repeat;
+  background-position:right 12px center;
+  padding-right: 40px;
+}
+/* Custom dropdown for tipo evento */
+.custom-select {
+  position: relative;
+  cursor: pointer;
+}
+.custom-select .selected {
+  display: block;
+  padding: 9px 12px;
+  background: var(--card-bg);
+  border: 1px solid var(--gray-200);
+  border-radius: 10px;
+  font-size: 13px;
+  color: var(--text-primary);
+  font-family: inherit;
+}
+.custom-select .arrow {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 0;
+  height: 0;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-top: 5px solid var(--gray-400);
+  pointer-events: none;
+}
+.custom-select .dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: 4px;
+  min-width: 100%;
+  max-height: 200px;
+  overflow-y: auto;
+  background: var(--card-bg);
+  border: 1px solid var(--gray-200);
+  border-radius: 10px;
+  font-size: 13px;
+  z-index: 100;
+  display: none;
+}
+.custom-select .dropdown.show {
+  display: block;
+}
+.custom-select .dropdown div {
+  padding: 9px 12px;
+  cursor: pointer;
+}
+.custom-select .dropdown div:hover {
+  background: var(--gray-100);
+}
+.custom-select .dropdown .divider {
+  height: 1px;
+  background: var(--gray-200);
+  margin: 4px 0;
+}
+.custom-select .dropdown .create-option {
+  padding: 9px 12px;
+  color: var(--primary-blue);
+  font-weight: 600;
+  cursor: pointer;
+}
+.custom-select .dropdown .create-option:hover {
+  background: var(--primary-blue);
+  color: white;
 }
 
 .form-group input.invalid,

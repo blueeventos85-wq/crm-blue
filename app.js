@@ -28,6 +28,10 @@ import {
   quantidadeHorasParaDecimal
 } from './src/lib/lead/horas.js';
 
+// Flag para controlar se o usuário editou manualmente a data da segunda parcela
+// Mantém o estado entre alterações de data do evento, mas é reinicializada ao abrir novo formulário
+let segundaParcelaManualmenteEditada = false;
+
 const $ = (s, ctx = document) => ctx.querySelector(s);
 const $$ = (s, ctx = document) => Array.from(ctx.querySelectorAll(s));
 
@@ -10856,7 +10860,8 @@ function openCalEventModal(isoDate, meetingId) {
     const m = meetings.find(ev => String(ev.id) === String(calEventEditId));
     if (m) {
       $('#calEventInputTitle').value = m.title || '';
-      $('#calEventType').value = m.type || '';
+      $('#calEventTypeSelected').textContent = m.type || '';
+      calEventRenderTypeOptions('calEventTypeSelected', m.type);
       $('#calEventClient').value = m.lead ? m.lead.nome : (m.cliente || '');
       $('#calEventClientId').value = m.leadId || '';
       $('#calEventPhone').value = m.lead ? m.lead.telefone : (m.phone || '');
@@ -10898,6 +10903,7 @@ function openCalEventModal(isoDate, meetingId) {
       else if (el.name === 'calDate') el.value = dateStr;
       else el.value = '';
     });
+    calEventRenderTypeOptions('calEventTypeSelected', '');
     $$('#calEventServices .chip-toggle').forEach(c => c.classList.remove('active'));
     window._calEventEditSvcNames = [];
     $('#calEventDuration').value = '';
@@ -10907,6 +10913,16 @@ function openCalEventModal(isoDate, meetingId) {
     $$('#calEventColorPicker .color-swatch').forEach(s => {
       s.setAttribute('aria-checked', s.dataset.color === '#2F80ED');
     });
+  }
+
+  // Handler for type select change
+  const typeSelect = $('#calEventType');
+  if (typeSelect) {
+    typeSelect.onchange = function() {
+      if (this.value === 'create') {
+        calEventAddType();
+      }
+    };
   }
 
   // Populate empresa dropdown
@@ -11051,6 +11067,172 @@ function closeCalEventModal() {
   if (deleteBtn) deleteBtn.style.display = 'none';
   const badge = $('#calEventReadOnlyBadge');
   if (badge) badge.style.display = 'none';
+}
+
+// Inicializar selects customizados ao carregar
+document.addEventListener('DOMContentLoaded', () => {
+  initCustomSelect('calEventType');
+  initCustomSelect('calEventEmpresa');
+});
+
+function initCustomSelect(selectId) {
+  const wrapper = $(`#${selectId}Wrapper`);
+  if (!wrapper.length) return;
+  const selected = $(`#${selectId}Selected`);
+  const dropdown = $(`#${selectId}Dropdown`);
+  const dropdownContent = $(`#${selectId}DropdownContent`);
+  const options = dropdownContent.querySelectorAll('.option:not(.option-selected)');
+  const dropdownArrow = wrapper.querySelector('.arrow');
+
+  // Toggle dropdown
+  wrapper.addEventListener('click', (e) => {
+    const isOpen = dropdown.classList.contains('show');
+    // Close any other open custom selects
+    document.querySelectorAll('.custom-select.dropdown.show').forEach(s => s.classList.remove('show'));
+    if (!isOpen) {
+      dropdown.classList.add('show');
+      if (dropdownArrow) dropdownArrow.style.borderTopColor = 'var(--gray-400)';
+    } else {
+      dropdown.classList.remove('show');
+    }
+  });
+
+  // Handle option clicks
+  options.forEach(option => {
+    option.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const value = option.dataset.value;
+      if (value === 'create') {
+        // Abrir prompt para criar novo tipo
+        criarTipoEvento();
+      } else {
+        // Selecionar opção existente
+        selected.textContent = option.textContent;
+        selected.classList.remove('option-selected');
+        option.classList.add('option-selected');
+        dropdown.classList.remove('show');
+        // Atualizar o campo hidden ou o valor do evento
+        const typeInput = $(`#calEventTypeSelected`);
+        if (typeInput) typeInput.textContent = value;
+      }
+    });
+  });
+
+  // Fechar ao clicar fora
+  document.addEventListener('click', (e) => {
+    if (!wrapper.contains(e.target)) {
+      dropdown.classList.remove('show');
+    }
+  });
+
+  // Prevenir fechamento ao clicar no dropdown
+  dropdownContent.addEventListener('click', (e) => e.stopPropagation());
+}
+
+// Função para criar novo tipo de evento
+function criarTipoEvento() {
+  const normalized = prompt('Digite o nome do novo tipo de evento:');
+  if (normalized === null) return; // user cancelled
+
+  const trimmed = normalized.trim();
+  if (trimmed === '') {
+    toast('Nome não pode estar vazio', 'error');
+    return;
+  }
+
+  // Verificar duplicata (case-insensitive)
+  const allOptions = dropdownContent.querySelectorAll('.option:not(.option-selected)');
+  const exists = Array.from(allOptions).some(o => o.textContent.trim().toLowerCase() === trimmed.toLowerCase());
+  if (exists) {
+    toast('Já existe um tipo com este nome', 'error');
+    return;
+  }
+
+  // Adicionar nova opção ao dropdown
+  const newOption = document.createElement('div');
+  newOption.className = 'option';
+  newOption.dataset.value = trimmed;
+  newOption.textContent = trimmed;
+  dropdownContent.insertBefore(newOption, dropdownContent.querySelector('.divider'));
+
+  // Selecionar o novo tipo
+  const selected = $(`#calEventTypeSelected`);
+  selected.textContent = trimmed;
+  selected.classList.add('option-selected');
+
+  // Atualizar o campo do tipo do evento
+  const typeDisplay = document.getElementById('calEventTypeSelected');
+  if (typeDisplay) typeDisplay.textContent = trimmed;
+
+  toast('Tipo de evento criado com sucesso');
+}
+function calEventGetStoredTypes() {
+  try {
+    const arr = localStorage.getItem('cal_event_types');
+    return arr ? JSON.parse(arr) : [];
+  } catch {
+    return [];
+  }
+}
+
+function calEventStoreTypes(types) {
+  try {
+    localStorage.setItem('cal_event_types', JSON.stringify(types));
+  } catch {
+    console.warn('[Calendário] Falha ao salvar tipos de evento no localStorage');
+  }
+}
+
+function calEventGetNormalizedType(type) {
+  if (!type) return '';
+  return String(type).trim().toLowerCase();
+}
+
+function calEventTypesExist(normalizedType, existingTypes) {
+  return existingTypes.some(t => calEventGetNormalizedType(t) === normalizedType);
+}
+
+function calEventRenderTypeOptions(selectElId, currentValue) {
+  const storedTypes = calEventGetStoredTypes();
+  const baseTypes = ['casamento', 'festa15', 'aniversario', 'corporativo', 'evento', 'lembrete'];
+  const allTypes = [...new Set([...baseTypes, ...storedTypes])];
+  const normalizados = new Set();
+  const options = [];
+
+  allTypes.forEach(t => {
+    const norm = calEventGetNormalizedType(t);
+    if (!normalizados.has(norm)) {
+      normalizados.add(norm);
+      options.push(`<option value="${t}" ${t === calEventGetNormalizedType(currentValue) ? 'selected' : ''}>${t}</option>`);
+    }
+  });
+
+  const selectEl = document.getElementById(selectElId);
+  if (selectEl) selectEl.innerHTML = options.join('');
+}
+
+function calEventAddType() {
+  const normalized = prompt('Digite o nome do novo tipo de evento:');
+  if (normalized === null) return; // user cancelled
+
+  const trimmed = normalized.trim();
+  if (trimmed === '') {
+    toast('Nome não pode estar vazio', 'error');
+    return;
+  }
+
+  const norm = trimmed.toLowerCase();
+  const storedTypes = calEventGetStoredTypes();
+
+  if (calEventTypesExist(norm, storedTypes)) {
+    toast('Já existe um tipo com este nome', 'error');
+    return;
+  }
+
+  storedTypes.push(trimmed);
+  calEventStoreTypes(storedTypes);
+  calEventRenderTypeOptions($('#calEventType'), $('#calEventType').value);
+  toast('Tipo de evento criado com sucesso');
 }
 
 /* ============================================
@@ -11358,7 +11540,7 @@ function saveCalEvent() {
   }
 
   const title = $('#calEventInputTitle').value.trim();
-  const type = $('#calEventType').value;
+  const type = $('#calEventTypeSelected').textContent;
   const date = $('#calEventDate').value;
   const errors = {};
 
@@ -11635,6 +11817,9 @@ document.addEventListener('keydown', (e) => {
     else closeCalEventPopup();
   }
 });
+
+// Criar novo tipo de evento do popup de add/edit
+document.getElementById('calEventCreateType')?.addEventListener('click', () => calEventAddType());
 
 /* ============================================
    DASHBOARD WIDGETS v3 — Date-Filtered
@@ -18695,6 +18880,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     // É chamado em setActivePage('calibragem') quando a tela é aberta.
     initNotifications();
 
+    // ── Definir activePage = 'calendário' quando o calendário estiver no DOM ──
+    // Isso garante que o handler de clique do "Novo evento" funcione corretamente
+    if (document.getElementById('page-calendario')) {
+      setActivePage('calendario');
+    }
+
     // ── Cargas do Supabase, agrupadas por dependência real e rodando em paralelo ──
     // Antes eram ~10 requisições em série, cada uma bloqueando o boot inteiro
     // (tela fica "travada" até a última resposta).
@@ -19738,6 +19929,8 @@ const _contratoRequiredFields = [
   { id: 'contratoEnderecoEvento', label: 'Endereço do evento' },
   { id: 'contratoValorTotal', label: 'Valor total' },
   { id: 'contratoCondicaoPagamento', label: 'Condição de pagamento' },
+  { id: 'data_inicio_pagamento', label: 'Data de início do pagamento' },
+  { id: 'data_segunda_parcela', label: 'Data da segunda parcela' },
 ];
 
 function clearFieldErrors() {
@@ -19802,6 +19995,23 @@ function validateContratoForm() {
       if (!el || !(el.value || '').trim()) missing.push(campo);
     }
   }
+  // Validar campos de data quando houver 2 parcelas (fluxo 50%)
+  // O campo data_inicio_pagamento já é validado como obrigatório em _contratoRequiredFields,
+  // então apenas verificamos se a data da segunda parcela não é posterior ao evento.
+  if (nParcelas >= 2) {
+    const dataSegunda = document.getElementById('data_segunda_parcela')?.value;
+    const dataEvento = document.getElementById('contratoDataEvento')?.value;
+
+    if (dataEvento && dataSegunda) {
+      const [y, m, d] = dataEvento.split('-');
+      const eventoDate = new Date(parseInt(y), parseInt(m) - 1, parseInt(d));
+      const [yd, md, dd] = dataSegunda.split('/');
+      const segundaDate = new Date(parseInt(yd), parseInt(md) - 1, parseInt(dd));
+      if (segundaDate > eventoDate) {
+        missing.push({ id: 'data_segunda_parcela', label: 'Data da segunda parcela não pode ser depois do evento' });
+      }
+    }
+  }
   if (missing.length) {
     highlightFieldErrors(missing.map(f => f.id));
   }
@@ -19815,15 +20025,24 @@ function collectContratoFormData() {
   const valorTotal = parseMoeda(document.getElementById('contratoValorTotal')?.value);
   const servicoDesc = document.getElementById('contratoServicosDesc')?.value || '';
 
+  const dataInicio = document.getElementById('data_inicio_pagamento')?.value;
+  const dataSegunda = document.getElementById('data_segunda_parcela')?.value;
+
   let parcelas = [];
   if (qtdParcelas === 1) {
-    parcelas = [{ parcela: 1, valor: valorTotal, vencimento: '' }];
+    parcelas = [{ parcela: 1, valor: valorTotal, vencimento: dataInicio || '' }];
   } else {
     for (let i = 1; i <= qtdParcelas; i++) {
+      let vencimento = '';
+      if (i === 1) {
+        vencimento = dataInicio || '';
+      } else if (i === 2 && dataSegunda) {
+        vencimento = dataSegunda;
+      }
       parcelas.push({
         parcela: i,
         valor: parseMoeda(document.getElementById('contratoValorP' + i)?.value),
-        vencimento: ''
+        vencimento: vencimento
       });
     }
   }
@@ -20127,7 +20346,11 @@ async function openNovoContratoModal(opts = {}) {
   const idEl = document.getElementById('contratoId');
   if (idEl) idEl.value = '';
   const form = document.getElementById('formContrato');
-  if (form) form.reset();
+  if (form) {
+    form.reset();
+    // Reset flag para permitir cálculo automático ao abrir novo contrato
+    segundaParcelaManualmenteEditada = false;
+  }
   // Fluxo escolhido no menu: '100' | '50' | parcelado '2'..'5'
   _aplicaFluxoContrato(opts?.tipo, { split: !!opts?.tipo && opts.tipo !== '100' });
   const title = document.getElementById('modalContratoTitle');
@@ -20243,6 +20466,7 @@ const _contratoFormFields = [
   'contratoEstado', 'contratoCep', 'contratoServicosDesc', 'contratoDataEvento',
   'contratoHoraInicio', 'contratoHoraFim', 'contratoQtdHoras',
   'contratoEnderecoEvento', 'contratoValorTotal', 'contratoCondicaoPagamento',
+  'data_inicio_pagamento', 'data_segunda_parcela',
   'contratoValorP1', 'contratoValorP2', 'contratoValorP3',
   'contratoValorP4', 'contratoValorP5'
 ];
@@ -22420,6 +22644,70 @@ async function initContratos() {
     if (n >= 2) _aplicaSplitParcelas();
   });
 
+  // Track whether the user has manually edited the second parcel date.
+  // Mantido no topo do script para ser acessível de todas as funções.
+  // já declarado globalmente no início do arquivo (após imports).
+
+  // Marca quando o usuário edita manualmente a segunda parcela
+  document.getElementById('data_segunda_parcela')?.addEventListener('change', function () {
+    segundaParcelaManualmenteEditada = true;
+  });
+
+  // Calcular data da segunda parcela (1 dia antes do evento) quando a data do evento mudar
+  // Apenas define se o usuário ainda não tiver editado manualmente
+  document.getElementById('contratoDataEvento')?.addEventListener('change', function () {
+    const dataEvento = this.value;
+    const segundaParcela = document.getElementById('data_segunda_parcela');
+
+    if (!dataEvento) {
+      if (segundaParcela) segundaParcela.value = '';
+      segundaParcelaManualmenteEditada = false;
+      return;
+    }
+
+    try {
+      const [y, m, d] = dataEvento.split('-');
+      const eventoDate = new Date(parseInt(y), parseInt(m) - 1, parseInt(d));
+      const véspera = new Date(eventoDate);
+      véspera.setDate(eventoDate.getDate() - 1);
+      const dataVéspera = fmtDateBR(véspera.toISOString().split('T')[0]);
+
+      // Apenas define o valor se o usuário ainda não tiver editado manualmente
+      if (!segundaParcelaManualmenteEditada && segundaParcela) {
+        segundaParcela.value = dataVéspera;
+      }
+    } catch {
+      if (segundaParcela) segundaParcela.value = '';
+      segundaParcelaManualmenteEditada = false;
+    }
+  });
+
+  // Validar que segunda parcela não é posterior ao evento e sincronizar
+  document.getElementById('data_segunda_parcela')?.addEventListener('change', function () {
+    const dataEvento = document.getElementById('contratoDataEvento')?.value;
+    const dataSegunda = this.value;
+
+    if (!dataEvento) {
+      segundaParcelaManualmenteEditada = false;
+      return;
+    }
+
+    try {
+      const [y, m, d] = dataEvento.split('-');
+      const eventoDate = new Date(parseInt(y), parseInt(m) - 1, parseInt(d));
+      const [yd, md, dd] = dataSegunda.split('/');
+      const segundaDate = new Date(parseInt(yd), parseInt(md) - 1, parseInt(dd));
+
+      // Se a data for posterior ao evento, mostrar aviso mas preservar o valor do usuário
+      if (segundaDate > eventoDate) {
+        // Apenas avisa, não sobrescreve o valor escolhido pelo usuário
+        toast('A data da segunda parcela não pode ser depois da data do evento', 'warning');
+      }
+    } catch {
+      // Erro de formato de data, ignora
+    }
+  });
+
   const btnPreview = document.getElementById('btnContratoPreview');
   if (btnPreview) btnPreview.addEventListener('click', openContratoPreview);
 
@@ -23173,6 +23461,9 @@ function getFinFilteredPendencias() {
       const hay = `${p.descricao || ''} ${finPendFavorecido(p)}`.toLowerCase();
       if (!hay.includes(finState.search)) return false;
     }
+    const status = String(p.status_pagamento || '').trim();
+    if (status !== 'a_confirmar' && status !== 'pendente') return false;
+    if (p.transacao_id !== null && p.transacao_id !== undefined) return false;
     return true;
   });
 
@@ -23194,7 +23485,7 @@ function getFinFilteredPendencias() {
   };
   comData.sort(byVenc);
   semData.sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
-  return { comData, semData };
+  return { base, comData, semData };
 }
 
 // Duplicatas por (tipo, descrição, favorecido, valor, vencimento).
@@ -23253,7 +23544,7 @@ function renderFinPendencias() {
     return;
   }
 
-  const { comData, semData } = getFinFilteredPendencias();
+  const { base, comData, semData } = getFinFilteredPendencias();
   const total = comData.length + semData.length;
   if (count) count.textContent = `${total} pendência${total === 1 ? '' : 's'}`;
 
@@ -23263,7 +23554,7 @@ function renderFinPendencias() {
     return;
   }
 
-  const duplicadas = finPendCountDuplicadas(_finPendencias);
+  const duplicadas = finPendCountDuplicadas(base);
   let html = '';
   if (duplicadas > 0) {
     html += `<div class="fin-pend-dup">${duplicadas} registro(s) com possível duplicidade (mesmo tipo, descrição, favorecido, valor e vencimento) — nada foi excluído.</div>`;

@@ -1309,13 +1309,11 @@ async function fetchFinanceiroTransacoesSupabase(range) {
 async function fetchFinanceiroPendenciasSupabase() {
   if (!_supabase) return { data: [], error: { message: 'Supabase client não inicializado.' } };
 
-  // Sem filtro de período no servidor: "vencimento" pode ser nulo e uma
-  // comparação gte/lte excluiria o registro silenciosamente (NULL never
-  // matches). O período é aplicado no cliente; registros sem data ficam
-  // no grupo "Sem data" da aba Pendências.
   const { data, error } = await _supabase
     .from('financeiro_pendencias')
-    .select('*');
+    .select('*')
+    .in('status_pagamento', ['a_confirmar', 'pendente'])
+    .is('transacao_id', null);
 
   if (error) {
     console.error('[Supabase] Erro ao buscar pendências financeiras:', error.message, error.code, error.hint || '');

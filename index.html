@@ -3416,6 +3416,7 @@
             <option value="corporativo">Corporativo</option>
             <option value="evento">Evento</option>
             <option value="lembrete">Lembrete</option>
+            <option value="create" style="display: none;">＋ Criar tipo de evento</option>
           </select>
           <span class="form-error" data-error="calType"></span>
         </div>
@@ -4000,6 +4001,14 @@
                 <option value="4">Parcelado 4x</option>
                 <option value="5">Parcelado 5x</option>
               </select>
+            </div>
+            <div class="form-group">
+              <label>Data de início do pagamento</label>
+              <input type="date" id="data_inicio_pagamento" />
+            </div>
+            <div class="form-group">
+              <label>Data da segunda parcela</label>
+              <input type="date" id="data_segunda_parcela" />
             </div>
             <div class="form-group">
               <label id="labelValorP1">Valor 1ª Parcela (R$)</label>
