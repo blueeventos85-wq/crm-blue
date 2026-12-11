@@ -10392,7 +10392,7 @@ function renderCalUpcoming() {
     const leadName = m.lead ? m.lead.nome : (m.cliente || '');
     const leadPhone = m.lead ? m.lead.telefone : (m.phone || '');
     return `
-      <li class="event-item" data-meeting-id="${m.id}">
+      <li class="event-item cal-event" data-iso="${m.iso}" data-meeting-id="${m.id}">
         <div class="event-date"><strong>${String(d.getDate()).padStart(2, '0')}</strong><span>${['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'][d.getMonth()]}</span></div>
         <div class="event-bar" style="background:${meetingColor(m.type)}"></div>
         <div class="event-info">
@@ -10860,8 +10860,8 @@ function openCalEventModal(isoDate, meetingId) {
     const m = meetings.find(ev => String(ev.id) === String(calEventEditId));
     if (m) {
       $('#calEventInputTitle').value = m.title || '';
-      $('#calEventTypeSelected').textContent = m.type || '';
-      calEventRenderTypeOptions('calEventTypeSelected', m.type);
+      $('#calEventType').value = m.type || '';
+      calEventRenderTypeOptions('calEventType', m.type);
       $('#calEventClient').value = m.lead ? m.lead.nome : (m.cliente || '');
       $('#calEventClientId').value = m.leadId || '';
       $('#calEventPhone').value = m.lead ? m.lead.telefone : (m.phone || '');
@@ -10903,7 +10903,7 @@ function openCalEventModal(isoDate, meetingId) {
       else if (el.name === 'calDate') el.value = dateStr;
       else el.value = '';
     });
-    calEventRenderTypeOptions('calEventTypeSelected', '');
+    calEventRenderTypeOptions('calEventType', '');
     $$('#calEventServices .chip-toggle').forEach(c => c.classList.remove('active'));
     window._calEventEditSvcNames = [];
     $('#calEventDuration').value = '';
@@ -11112,8 +11112,8 @@ function initCustomSelect(selectId) {
         option.classList.add('option-selected');
         dropdown.classList.remove('show');
         // Atualizar o campo hidden ou o valor do evento
-        const typeInput = $(`#calEventTypeSelected`);
-        if (typeInput) typeInput.textContent = value;
+        const typeInput = $(`#calEventType`);
+        if (typeInput) typeInput.value = value;
       }
     });
   });
@@ -11156,13 +11156,9 @@ function criarTipoEvento() {
   dropdownContent.insertBefore(newOption, dropdownContent.querySelector('.divider'));
 
   // Selecionar o novo tipo
-  const selected = $(`#calEventTypeSelected`);
-  selected.textContent = trimmed;
+  const selected = $(`#calEventType`);
+  selected.value = trimmed;
   selected.classList.add('option-selected');
-
-  // Atualizar o campo do tipo do evento
-  const typeDisplay = document.getElementById('calEventTypeSelected');
-  if (typeDisplay) typeDisplay.textContent = trimmed;
 
   toast('Tipo de evento criado com sucesso');
 }
@@ -11540,7 +11536,7 @@ function saveCalEvent() {
   }
 
   const title = $('#calEventInputTitle').value.trim();
-  const type = $('#calEventTypeSelected').textContent;
+  const type = $('#calEventType').value;
   const date = $('#calEventDate').value;
   const errors = {};
 
