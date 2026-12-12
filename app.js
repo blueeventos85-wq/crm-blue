@@ -3858,12 +3858,13 @@ function maskPhone(v) {
 function canEditEvent(event) {
   if (currentUser.perfil === 'Administrador') return true;
   if (currentUser.perfil === 'Atendente') return true;
-  if (event.createdBy && String(event.createdBy) === String(currentUser.id)) return true;
+  if (event && event.createdBy && String(event.createdBy) === String(currentUser.id)) return true;
+  if (event && event.created_by && String(event.created_by) === String(currentUser.id)) return true;
   return false;
 }
 
 function canDeleteEvent(event) {
-  return currentUser.perfil === 'Administrador';
+  return can('can_calendario_delete');
 }
 
 function isReadOnly(event) {
